@@ -25,7 +25,8 @@ ci:
       - - if [ -n "$SPACK_EXTRA_MIRROR" ]; then spack mirror add local "${SPACK_EXTRA_MIRROR}/${PR_TARGET_REF_NAME:-$CI_COMMIT_REF_NAME}"; fi
         - spack config blame mirrors
         - spack spec "/${SPACK_JOB_SPEC_DAG_HASH}"
-      - - spack --color=always ci rebuild -j ${SPACK_BUILD_JOBS} --tests --timeout 300 > >(tee ${SPACK_ARTIFACTS_ROOT}/user_data/pipeline_out.txt) 2> >(tee ${SPACK_ARTIFACTS_ROOT}/user_data/pipeline_err.txt >&2)
+      - - spack-nono --color=always ci rebuild --no-push -j ${SPACK_BUILD_JOBS} --tests --timeout 300 > >(tee ${SPACK_ARTIFACTS_ROOT}/user_data/pipeline_out.txt) 2> >(tee ${SPACK_ARTIFACTS_ROOT}/user_data/pipeline_err.txt >&2)
+        - spack buildcache push buildcache-destination "/${SPACK_JOB_SPEC_DAG_HASH}"
       after_script:
       - - cat /proc/loadavg || true
         - cat /proc/meminfo | grep 'MemTotal\|MemFree' || true
@@ -162,3 +163,14 @@ ci:
       - - . "${SPACK_CI_SPACK_ROOT}/share/spack/setup-env.sh"
         - spack --version
         - spack arch
+      # HACK: Install nono, this is for testing only, remove later
+      - - spack env create --without-view _nono
+        - spack -e _nono add nono
+        - spack -e _nono mirror add nono-mirror "s3://spack-binaries-prs/${CI_COMMIT_REF_NAME}/nono"
+        - spack -e _nono config add "config:install_tree:root:$CI_PROJECT_DIR/_nono/"
+        - spack -e _nono config add "config:install_tree:projections:'{name}'"
+        - spack -e _nono install --cache-only
+        - export PATH="${PATH}:${CI_PROJECT_DIR}/_nono/nono/bin/"
+        - git clone https://github.com/kwryankrattiger/spack-nono.git ${CI_PROJECT_DIR}/_nono/spack-nono
+        - export PATH="${PATH}:${CI_PROJECT_DIR}/_nono/spack-nono/spack-nono/bin/"
+        - export SPACK_NONO_PROFILE=${CI_PROJECT_DIR}/_nono/spack-nono/spack-nono/profile.json
