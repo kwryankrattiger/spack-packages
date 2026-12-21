@@ -62,6 +62,24 @@ workflow:
       # Don't run a pipeline for snapshot tags
       when: never
 
+    # Special branch scheme for testing protected pipelines
+    - if: $CI_COMMIT_REF_NAME =~ /^protected-smoke-test\/.*/
+      when: always
+      variables:
+        SPACK_PIPELINE_TYPE: "spack_protected_branch"
+        SPACK_PRUNE_UNTOUCHED: "False"
+        SPACK_REQUIRE_SIGNING: "True"
+        OIDC_TOKEN_AUDIENCE: "protected_binary_mirror"
+        SPACK_WORKFLOW_NAME: "Protected Smoke Test Pipeline"
+        PIPELINE_MIRROR_TEMPLATE: "single-src-protected-mirrors.yaml.in"
+        # Only run the smoke tests
+        SPACK_CI_ENABLE_STACKS:
+          value: /smoke-test/
+          expand: false
+        # Namespace test mirrors into testing/ prefix
+        PROTECTED_MIRROR_FETCH_DOMAIN: "s3://spack-binaries-staging/testing"
+        PROTECTED_MIRROR_PUSH_DOMAIN: "s3://spack-binaries-staging/testing"
+
     - if: $CI_COMMIT_REF_NAME == "develop" || $CI_COMMIT_REF_NAME =~ /^releases\/v.*/
       # Pipelines on develop/release branches only rebuild what is missing from the mirror
       when: always
